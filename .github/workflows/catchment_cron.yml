@@ -47,9 +47,6 @@ jobs:
 
       - name: Run Catchment & SPI pipeline (WERI & All-Tank 7/14/30d Comparisons)
         shell: python
-        env:
-          INPUT_STATIONS: ${{ github.event.inputs.stations }}
-          INPUT_MONTHS: ${{ github.event.inputs.rolling_months || '24' }}
         run: |
           import glob
           import json
@@ -64,9 +61,11 @@ jobs:
               cmd = [
                   sys.executable,
                   "tw_catchment_cron.py",
-                  "--rolling-months", str(months),
+                  "--rolling-months",
+                  str(months),
                   "--all-3panel-tanks",
-                  "--output-dir", "./catchment_outputs",
+                  "--output-dir",
+                  "./catchment_outputs",
               ]
               if raw_stns:
                   cmd.extend(["--stations", raw_stns])
@@ -99,7 +98,6 @@ jobs:
           np = ns["np"]
           CatchmentPlotter = ns["CatchmentPlotter"]
 
-          # Inject 3-panel stacked 7/14/30-day comparison across 1000L, 1900L & 3800L tanks
           def plot_all_three_tanks_7_14_30(self):
               df7, df14, df30 = self.subsets[7], self.subsets[14], self.subsets[30]
               if df30.empty:
@@ -130,15 +128,22 @@ jobs:
                       f"(Last {months_lbl} Months)",
                       width=70,
                   ),
-                  fontsize=13, fontweight="bold", y=0.98,
+                  fontsize=13,
+                  fontweight="bold",
+                  y=0.98,
               )
 
               for ax, (sz, col, label_str) in zip(axes, tank_configs):
                   m = (
-                      merged_dates
-                      .merge(df30[["Date", col]].rename(columns={col: "v30"}), on="Date")
-                      .merge(df14[["Date", col]].rename(columns={col: "v14"}), on="Date")
-                      .merge(df7[["Date", col]].rename(columns={col: "v7"}), on="Date")
+                      merged_dates.merge(
+                          df30[["Date", col]].rename(columns={col: "v30"}), on="Date"
+                      )
+                      .merge(
+                          df14[["Date", col]].rename(columns={col: "v14"}), on="Date"
+                      )
+                      .merge(
+                          df7[["Date", col]].rename(columns={col: "v7"}), on="Date"
+                      )
                   )
                   ax.plot(x, m["v30"].values, color="teal", lw=2.0, label=f"30-Day Rolling ({sz}L)", zorder=2)
                   ax.plot(x, m["v14"].values, color="royalblue", lw=1.5, alpha=0.9, label=f"14-Day Rolling ({sz}L)", zorder=3)
@@ -180,24 +185,35 @@ jobs:
                   stn_name, lat, lon, raw_dates, raw_p = ns["fetch_acis_station"](sid)
                   dates, p_clean, flags, _ = ns["impute_daily_precip"](raw_dates, raw_p)
                   formatted_stn = f"{stn_name}, {sid.upper()}"
-                  safe_stn = "".join([c for c in f"{stn_name}_{sid}" if c.isalnum() or c in " _-"]).strip().replace(" ", "_")
+                  safe_stn = (
+                      "".join([c for c in f"{stn_name}_{sid}" if c.isalnum() or c in " _-"])
+                      .strip()
+                      .replace(" ", "_")
+                  )
                   model = ns["CatchmentSPIModel"](formatted_stn, dates, lat, lon, p_clean, flags=flags)
                   stn_out_dir = os.path.join("./catchment_outputs", safe_stn)
 
-                  p_multi = CatchmentPlotter(model, stn_out_dir, safe_stn, rolling_months=months, selected_tank=1000)
+                  p_multi = CatchmentPlotter(
+                      model, stn_out_dir, safe_stn, rolling_months=months, selected_tank=1000
+                  )
                   p_multi.plot_all_three_tanks_7_14_30()
 
                   for extra_tank in [1900, 3800]:
-                      p_extra = CatchmentPlotter(model, stn_out_dir, safe_stn, rolling_months=months, selected_tank=extra_tank)
+                      p_extra = CatchmentPlotter(
+                          model, stn_out_dir, safe_stn, rolling_months=months, selected_tank=extra_tank
+                      )
                       for win in [7, 14, 30]:
                           p_extra.plot_3panel_weri_tr155_spi(win)
                   print(f"   [EXTRA] Generated all-tank 7/14/30d & 1900L/3800L 3-panel plots for {formatted_stn}")
               except Exception as exc:
                   print(f"   [WARN] Extra tank comparison plots skipped for {sid}: {exc}")
+        env:
+          INPUT_STATIONS: ${{ github.event.inputs.stations }}
+          INPUT_MONTHS: ${{ github.event.inputs.rolling_months || '24' }}
 
       - name: Build GitHub Pages HTML dashboard
-        shell: python
         run: |
+          python - <<'EOF'
           from datetime import datetime, timezone
           import html
           import os
@@ -206,22 +222,14 @@ jobs:
 
           OUTPUT_DIR = "catchment_outputs"
 
-          # Ordered from top to bottom per station tab; 7/14/30d comparison graphics are at the bottom:
           SHARED_SUFFIXES = [
-              # 1. 6-Month Weekly Summary Table
               "_6mo_Weekly_WERI_TR155_AllTanks_Table.png",
-
-              # 2. 3-Panel WERI + TR-155 + SPI (30-Day across 1000L, 1900L, 3800L)
               "_WERI_TR155_SPI_Cont30d.png",
               "_WERI_TR155_1900L_SPI_Cont30d.png",
               "_WERI_TR155_3800L_SPI_Cont30d.png",
-
-              # 3. All 3 Tanks Stacked with USDM Dx Thresholds (30, 14 & 7-Day)
               "_TR155_All_Tanks_Dx_Cont30d.png",
               "_TR155_All_Tanks_Dx_Cont14d.png",
               "_TR155_All_Tanks_Dx_Cont7d.png",
-
-              # 4. 7, 14 & 30-Day Rolling Comparison Graphics (placed at the bottom)
               "_WERI_Cont_7d_14d_30d.png",
               "_TR155_All_Tanks_Cont_7d_14d_30d.png",
               "_TR155_1000L_Cont_7d_14d_30d.png",
@@ -280,7 +288,9 @@ jobs:
                       f'</div>'
                   )
               panels_html.append(
-                  f'<section id="stn-{idx}" class="stn-panel{active_cls}">\n' + "\n".join(cards) + "\n</section>"
+                  f'<section id="stn-{idx}" class="stn-panel{active_cls}">\n'
+                  + "\n".join(cards)
+                  + "\n</section>"
               )
 
           page = f"""<!DOCTYPE html>
@@ -342,6 +352,7 @@ jobs:
               f.write("")
 
           print(f"Built index.html with {len(stations)} station tab(s).")
+          EOF
 
       - name: Upload PNG outputs and HTML as workflow artifact
         uses: actions/upload-artifact@v7
@@ -357,7 +368,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Conflict-free overlay onto latest origin/main (prevents binary PNG merge conflicts)
           TMP_DIR="$(mktemp -d)"
           cp -r catchment_outputs index.html .nojekyll "$TMP_DIR/"
 
@@ -375,4 +385,3 @@ jobs:
             git commit -m "chore: update catchment graphics & webpage ($(date -u +'%Y-%m-%d %H:%M UTC'))"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-```[cite: 1, 2]
