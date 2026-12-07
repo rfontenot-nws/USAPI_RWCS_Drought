@@ -206,20 +206,28 @@ jobs:
 
           OUTPUT_DIR = "catchment_outputs"
 
+          # Ordered from top to bottom per station tab; 7/14/30d comparison graphics are at the bottom:
           SHARED_SUFFIXES = [
+              # 1. 6-Month Weekly Summary Table
               "_6mo_Weekly_WERI_TR155_AllTanks_Table.png",
+
+              # 2. 3-Panel WERI + TR-155 + SPI (30-Day across 1000L, 1900L, 3800L)
+              "_WERI_TR155_SPI_Cont30d.png",
+              "_WERI_TR155_1900L_SPI_Cont30d.png",
+              "_WERI_TR155_3800L_SPI_Cont30d.png",
+
+              # 3. All 3 Tanks Stacked with USDM Dx Thresholds (30, 14 & 7-Day)
+              "_TR155_All_Tanks_Dx_Cont30d.png",
+              "_TR155_All_Tanks_Dx_Cont14d.png",
+              "_TR155_All_Tanks_Dx_Cont7d.png",
+
+              # 4. 7, 14 & 30-Day Rolling Comparison Graphics (placed at the bottom)
               "_WERI_Cont_7d_14d_30d.png",
               "_TR155_All_Tanks_Cont_7d_14d_30d.png",
               "_TR155_1000L_Cont_7d_14d_30d.png",
               "_TR155_1900L_Cont_7d_14d_30d.png",
               "_TR155_3800L_Cont_7d_14d_30d.png",
               "_SPI_Cont_7d_14d_30d.png",
-              "_TR155_All_Tanks_Dx_Cont30d.png",
-              "_TR155_All_Tanks_Dx_Cont14d.png",
-              "_TR155_All_Tanks_Dx_Cont7d.png",
-              "_WERI_TR155_SPI_Cont30d.png",
-              "_WERI_TR155_1900L_SPI_Cont30d.png",
-              "_WERI_TR155_3800L_SPI_Cont30d.png",
           ]
 
           SHARED_STATIONS = []
@@ -367,3 +375,4 @@ jobs:
             git commit -m "chore: update catchment graphics & webpage ($(date -u +'%Y-%m-%d %H:%M UTC'))"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+```[cite: 1, 2]
