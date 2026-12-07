@@ -17,8 +17,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: catchment-pages-pipeline
@@ -164,7 +162,6 @@ jobs:
               else [s[0] for s in ns["PREDEFINED_STATIONS"]]
           )
 
-          # Run base pipeline (generates WERI & TR-155 1000/1900/3800L 7/14/30d comparisons + 1000L 3-panel)
           results = ns["run_catchment_pipeline"](
               station_ids=stations,
               rolling_months=months,
@@ -178,7 +175,6 @@ jobs:
           if not results:
               sys.exit("Error: All requested stations failed to generate outputs.")
 
-          # Also generate 3-panel WERI/TR-155/SPI for 1900L & 3800L + stacked 3-tank 7/14/30d comparison
           for sid in stations:
               try:
                   stn_name, lat, lon, raw_dates, raw_p = ns["fetch_acis_station"](sid)
@@ -210,25 +206,17 @@ jobs:
 
           OUTPUT_DIR = "catchment_outputs"
 
-          # Ordered list of plot suffixes shown on the webpage for each station:
           SHARED_SUFFIXES = [
-              # 1. 6-Month Weekly Summary Table
               "_6mo_Weekly_WERI_TR155_AllTanks_Table.png",
-
-              # 2. 7, 14 & 30-Day Rolling Comparisons (WERI + TR-155 for All Tank Sizes + SPI)
               "_WERI_Cont_7d_14d_30d.png",
               "_TR155_All_Tanks_Cont_7d_14d_30d.png",
               "_TR155_1000L_Cont_7d_14d_30d.png",
               "_TR155_1900L_Cont_7d_14d_30d.png",
               "_TR155_3800L_Cont_7d_14d_30d.png",
               "_SPI_Cont_7d_14d_30d.png",
-
-              # 3. All 3 Tanks Stacked with USDM Dx Thresholds (7, 14 & 30-Day)
               "_TR155_All_Tanks_Dx_Cont30d.png",
               "_TR155_All_Tanks_Dx_Cont14d.png",
               "_TR155_All_Tanks_Dx_Cont7d.png",
-
-              # 4. 3-Panel WERI + TR-155 + SPI (30-Day across 1000L, 1900L, 3800L)
               "_WERI_TR155_SPI_Cont30d.png",
               "_WERI_TR155_1900L_SPI_Cont30d.png",
               "_WERI_TR155_3800L_SPI_Cont30d.png",
@@ -292,12 +280,16 @@ jobs:
           <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>USAPI Rainwater Catchment &amp; Drought Dashboard</title>
+            <title>USAPI RWCS Drought Index and SPI Summary</title>
             <style>
               body {{ font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }}
               header {{ background: #1e293b; color: #ffffff; padding: 1.25rem 1.5rem; }}
-              header h1 {{ margin: 0 0 0.25rem 0; font-size: 1.35rem; }}
-              header p {{ margin: 0; font-size: 0.9rem; color: #cbd5e1; }}
+              header h1 {{ margin: 0 0 0.35rem 0; font-size: 1.35rem; }}
+              .prototype-banner {{ margin: 0 0 0.45rem 0; font-size: 0.9rem; font-weight: 700; color: #ff4d4d; letter-spacing: 0.04em; white-space: pre-wrap; }}
+              .header-meta {{ margin: 0; font-size: 0.9rem; color: #cbd5e1; }}
+              .header-contact {{ margin: 0.3rem 0 0 0; font-size: 0.9rem; color: #e2e8f0; }}
+              .header-contact a {{ color: #7dd3fc; text-decoration: none; }}
+              .header-contact a:hover {{ text-decoration: underline; }}
               .tabs {{ display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 1rem 1.5rem; background: #e2e8f0; border-bottom: 1px solid #cbd5e1; }}
               .tab-btn {{ border: 1px solid #94a3b8; background: #ffffff; color: #1e293b; padding: 0.45rem 0.9rem; border-radius: 6px; cursor: pointer; font-weight: 600; }}
               .tab-btn.active {{ background: #0284c7; color: #ffffff; border-color: #0284c7; }}
@@ -312,8 +304,10 @@ jobs:
           </head>
           <body>
             <header>
-              <h1>USAPI Rainwater Catchment &amp; SPI Summary</h1>
-              <p>7, 14 &amp; 30-Day Rolling WERI &amp; Multi-Tank TR-155 Comparisons &bull; Last run: {updated_utc}</p>
+              <h1>USAPI RWCS Drought Index and SPI Summary</h1>
+              <p class="prototype-banner">NWS INTERNAL PROTOTYPE   DO NOT DISTRIBUTE</p>
+              <p class="header-meta">Automatically updated via GitHub Actions &bull; Last run: {updated_utc}</p>
+              <p class="header-contact">Questions: Royce Fontenot <a href="mailto:royce.fontenot@noaa.gov">royce.fontenot@noaa.gov</a></p>
             </header>
             <nav class="tabs">
               {"".join(tabs_html) if tabs_html else "<span>No matching graphics found.</span>"}
