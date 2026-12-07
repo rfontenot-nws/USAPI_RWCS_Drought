@@ -2,7 +2,7 @@ name: Catchment & SPI Cron Pipeline
 
 on:
   schedule:
-    # Runs daily at 06:00 UTC (adjust cron expression as needed)
+    # Runs daily at 06:00 UTC
     - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
@@ -29,37 +29,96 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: "pip"
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          if [ -f "requirements.txt" ]; then
+            pip install -r requirements.txt
+          else
+            pip install "numpy>=1.26,<3.0" "pandas>=2.1,<3.0" "matplotlib>=3.8,<4.0" "scipy>=1.11,<2.0"
+          fi
 
       - name: Run Catchment & SPI pipeline
+        shell: python
         env:
           INPUT_STATIONS: ${{ github.event.inputs.stations }}
           INPUT_MONTHS: ${{ github.event.inputs.rolling_months || '24' }}
           INPUT_TANK: ${{ github.event.inputs.selected_tank || '1000' }}
         run: |
-          ARGS=(
-            --rolling-months "$INPUT_MONTHS"
-            --selected-tank "$INPUT_TANK"
-            --output-dir "./catchment_outputs"
+          import glob
+          import json
+          import os
+          import subprocess
+          import sys
+
+          raw_stns = os.environ.get("INPUT_STATIONS", "").strip()
+          months = int(os.environ.get("INPUT_MONTHS", "24") or "24")
+          tank = int(os.environ.get("INPUT_TANK", "1000") or "1000")
+
+          if os.path.isfile("tw_catchment_cron.py"):
+              cmd = [
+                  sys.executable,
+                  "tw_catchment_cron.py",
+                  "--rolling-months", str(months),
+                  "--selected-tank", str(tank),
+                  "--output-dir", "./catchment_outputs",
+              ]
+              if raw_stns:
+                  cmd.extend(["--stations", raw_stns])
+              sys.exit(subprocess.call(cmd))
+
+          notebooks = sorted(glob.glob("**/*.ipynb", recursive=True))
+          target_nb = next(
+              (p for p in notebooks if "USAPI_Rainwater_Capture_Drought_Data" in p),
+              notebooks[0] if notebooks else None,
           )
-          if [ -n "$INPUT_STATIONS" ]; then
-            ARGS+=(--stations "$INPUT_STATIONS")
-          fi
-          python tw_catchment_cron.py "${ARGS[@]}"
+
+          if not target_nb:
+              repo_files = [p for p in glob.glob("**/*", recursive=True) if not p.startswith(".git")]
+              sys.exit(
+                  "Error: Neither tw_catchment_cron.py nor any .ipynb notebook was found in the repository.\n"
+                  f"Files currently in repo: {repo_files}\n"
+                  "Upload USAPI_Rainwater_Capture_Drought_Data.ipynb or tw_catchment_cron.py to the main branch."
+              )
+
+          print(f"Executing notebook headlessly: {target_nb}")
+          with open(target_nb, "r", encoding="utf-8") as f:
+              nb = json.load(f)
+
+          code_lines = []
+          for cell in nb.get("cells", []):
+              if cell.get("cell_type") == "code":
+                  for line in cell.get("source", []):
+                      if line.strip() != "launch_jupyter_ui()":
+                          code_lines.append(line)
+
+          ns = {"__name__": "__main__"}
+          exec("".join(code_lines), ns)
+
+          stations = (
+              [s.strip() for s in raw_stns.split(",") if s.strip()]
+              if raw_stns
+              else [s[0] for s in ns["PREDEFINED_STATIONS"]]
+          )
+
+          results = ns["run_catchment_pipeline"](
+              station_ids=stations,
+              rolling_months=months,
+              selected_tank=tank,
+              output_dir="./catchment_outputs",
+          )
+          if not results:
+              sys.exit("Error: All requested stations failed to generate outputs.")
 
       - name: Upload PNG outputs as workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: catchment-graphics-${{ github.run_number }}
           path: catchment_outputs/**/*.png
