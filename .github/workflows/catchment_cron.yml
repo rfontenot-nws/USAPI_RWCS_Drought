@@ -3,7 +3,7 @@ name: Catchment & SPI Cron Pipeline
 on:
   schedule:
     # TEMPORARY RECURRING TEST: every 5 minutes — switch back to "0 6 * * *" once verified 
-    - cron: "15 18 * * *"
+    - cron: "45 18 * * *"
   workflow_dispatch:
     inputs:
       stations:
