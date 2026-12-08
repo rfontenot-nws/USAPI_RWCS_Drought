@@ -1,5 +1,5 @@
 name: Cron Test
-#tests
+
 on:
   schedule:
     - cron: "*/5 * * * *"
@@ -23,11 +23,20 @@ jobs:
             date -u +"%Y-%m-%d %H:%M:%S UTC"
           } >> cron_test.txt
 
-- name: Commit and push changes
-  run: |
-    git config user.name "github-actions[bot]"
-    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-    git add .
-    git diff --cached --quiet || git commit -m "test: cron hello world ($(date -u +'%Y-%m-%d %H:%M UTC'))"
-    git pull --rebase origin "${GITHUB_REF_NAME}"
-    git push origin "HEAD:${GITHUB_REF_NAME}"
+      - name: Commit and push cron_test.txt
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          TMP_DIR="$(mktemp -d)"
+          cp cron_test.txt "$TMP_DIR/"
+
+          git fetch origin "${GITHUB_REF_NAME}"
+          git reset --hard "origin/${GITHUB_REF_NAME}"
+
+          cp "$TMP_DIR/cron_test.txt" ./
+          rm -rf "$TMP_DIR"
+
+          git add cron_test.txt
+          git commit -m "test: cron hello world ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
