@@ -3,9 +3,9 @@ name: Catchment & SPI Cron Pipeline
 on:
   schedule:
     # Daily at 23:00 UTC, 06:00 UTC, and 18:00 UTC
-    - cron: "0 23 * * *"
-    - cron: "0 6 * * *"
-    - cron: "0 18 * * *"
+    - cron: "15 23 * * *"
+    - cron: "15 6 * * *"
+    - cron: "15 18 * * *"
   workflow_dispatch:
     inputs:
       stations:
