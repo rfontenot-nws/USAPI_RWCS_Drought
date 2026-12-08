@@ -2,7 +2,7 @@ name: Catchment & SPI Cron Pipeline
 
 on:
   schedule:
-    - cron: "45 22 * * *"
+    - cron: "45 18 * * *"
   workflow_dispatch:
     inputs:
       stations:
@@ -214,7 +214,6 @@ jobs:
                   except Exception as exc:
                       print(f"   [WARN] Extra tank comparison plots skipped for {sid}: {exc}")
 
-          # Stamp a large, legible UTC run time in the bottom-right corner of every generated PNG
           png_files = sorted(glob.glob("./catchment_outputs/**/*.png", recursive=True))
           stamped_count = 0
           font_candidates = [
@@ -285,153 +284,16 @@ jobs:
       - name: Build GitHub Pages HTML dashboard
         shell: python
         run: |
-          from datetime import datetime, timezone
-          import html
           import os
           import subprocess
           import sys
-          import urllib.parse
 
-          workflow_url = "https://github.com/rfontenot-nws/USAPI_RWCS_Drought/actions/workflows/catchment_cron.yml"
-          header_extras_html = (
-              '<p class="header-contact">Questions: Royce Fontenot '
-              '<a href="mailto:royce.fontenot@noaa.gov">royce.fontenot@noaa.gov</a></p>'
-              f'<a class="rerun-btn" href="{workflow_url}" target="_blank" rel="noopener">&#8635; Update Data</a>'
-          )
+          if not os.path.isfile("build_webpage.py"):
+              sys.exit("Error: build_webpage.py was not found in repository root.")
 
-          if os.path.isfile("build_webpage.py"):
-              with open("build_webpage.py", "r", encoding="utf-8") as f:
-                  bw_src = f.read()
-
-              updated_bw = bw_src
-              if "rerun-btn" not in updated_bw:
-                  btn_css = (
-                      ".rerun-btn{display:inline-flex;align-items:center;gap:0.4rem;background:#0284c7;"
-                      "color:#fff;font-weight:600;font-size:0.9rem;padding:0.55rem 1rem;border-radius:6px;"
-                      "text-decoration:none;border:1px solid #0369a1;white-space:nowrap;}"
-                      ".rerun-btn:hover{background:#0369a1;}"
-                      ".header-contact{margin:0.3rem 0 0 0;font-size:0.92rem;color:#e2e8f0;}"
-                      ".header-contact a{color:#7dd3fc;text-decoration:none;}"
-                  )
-                  if "</style>" in updated_bw:
-                      updated_bw = updated_bw.replace("</style>", btn_css + "\n</style>", 1)
-
-                  contact_tag = (
-                      '<p class="header-contact">Questions: Royce Fontenot '
-                      '<a href="mailto:royce.fontenot@noaa.gov">royce.fontenot@noaa.gov</a></p>'
-                  )
-                  btn_tag = (
-                      f'<a class="rerun-btn" href="{workflow_url}" target="_blank" rel="noopener">'
-                      "&#8635; Update Data</a>"
-                  )
-                  if "</h1>" in updated_bw:
-                      updated_bw = updated_bw.replace("</h1>", "</h1>\n  " + contact_tag, 1)
-                  if "</header>" in updated_bw:
-                      updated_bw = updated_bw.replace("</header>", "  " + btn_tag + "\n</header>", 1)
-
-              if updated_bw != bw_src:
-                  with open("build_webpage.py", "w", encoding="utf-8") as f:
-                      f.write(updated_bw)
-
-              rc = subprocess.call([sys.executable, "build_webpage.py"])
-              if rc != 0:
-                  sys.exit(rc)
-          else:
-              output_dir = "catchment_outputs"
-              shared_suffixes = [
-                  "_6mo_Weekly_WERI_TR155_AllTanks_Table.png",
-                  "_WERI_TR155_SPI_Cont30d.png",
-                  "_WERI_TR155_1900L_SPI_Cont30d.png",
-                  "_WERI_TR155_3800L_SPI_Cont30d.png",
-                  "_TR155_All_Tanks_Dx_Cont30d.png",
-                  "_TR155_All_Tanks_Dx_Cont14d.png",
-                  "_TR155_All_Tanks_Dx_Cont7d.png",
-                  "_WERI_Cont_7d_14d_30d.png",
-                  "_TR155_All_Tanks_Cont_7d_14d_30d.png",
-                  "_TR155_1000L_Cont_7d_14d_30d.png",
-                  "_TR155_1900L_Cont_7d_14d_30d.png",
-                  "_TR155_3800L_Cont_7d_14d_30d.png",
-                  "_SPI_Cont_7d_14d_30d.png",
-              ]
-              if not os.path.isdir(output_dir):
-                  sys.exit(f"Error: Output directory '{output_dir}' was not created.")
-
-              stations = {}
-              for stn_folder in sorted(os.listdir(output_dir)):
-                  stn_path = os.path.join(output_dir, stn_folder)
-                  if not os.path.isdir(stn_path):
-                      continue
-                  matched_imgs = []
-                  seen = set()
-                  for suffix in shared_suffixes:
-                      for fname in sorted(os.listdir(stn_path)):
-                          if fname.endswith(suffix) and fname not in seen:
-                              seen.add(fname)
-                              rel_url = f"{output_dir}/{urllib.parse.quote(stn_folder)}/{urllib.parse.quote(fname)}"
-                              matched_imgs.append((fname, rel_url))
-                  if matched_imgs:
-                      stations[stn_folder] = matched_imgs
-
-              updated_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-              tabs_html = []
-              panels_html = []
-              for idx, (stn_folder, imgs) in enumerate(stations.items()):
-                  active_cls = " active" if idx == 0 else ""
-                  label = html.escape(stn_folder.replace("_", " "))
-                  tabs_html.append(
-                      f'<button class="tab-btn{active_cls}" onclick="showStation(\'stn-{idx}\', this)">{label}</button>'
-                  )
-                  cards = []
-                  for fname, url in imgs:
-                      esc_name = html.escape(fname)
-                      cards.append(
-                          f'<div class="card"><div class="card-header"><span>{esc_name}</span>'
-                          f'<a href="{url}" target="_blank" rel="noopener">Open full size &nearr;</a></div>'
-                          f'<a href="{url}" target="_blank" rel="noopener">'
-                          f'<img src="{url}" alt="{esc_name}" loading="lazy"></a></div>'
-                      )
-                  panels_html.append(
-                      f'<section id="stn-{idx}" class="stn-panel{active_cls}">' + "".join(cards) + "</section>"
-                  )
-
-              html_parts = [
-                  "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
-                  "<meta name='viewport' content='width=device-width, initial-scale=1'>",
-                  "<title>USAPI RWCS Drought Index and SPI Summary</title><style>",
-                  "body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#f8fafc;color:#0f172a;}",
-                  "header{background:#1e293b;color:#fff;padding:1.25rem 1.5rem;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;}",
-                  "header h1{margin:0 0 0.35rem 0;font-size:1.35rem;}",
-                  ".header-contact{margin:0.25rem 0 0.35rem 0;font-size:0.92rem;color:#e2e8f0;}",
-                  ".header-contact a{color:#7dd3fc;text-decoration:none;}",
-                  ".header-meta{margin:0;font-size:0.9rem;color:#cbd5e1;}",
-                  ".rerun-btn{display:inline-flex;align-items:center;gap:0.4rem;background:#0284c7;color:#fff;font-weight:600;font-size:0.9rem;padding:0.55rem 1rem;border-radius:6px;text-decoration:none;border:1px solid #0369a1;white-space:nowrap;}",
-                  ".rerun-btn:hover{background:#0369a1;}",
-                  ".tabs{display:flex;flex-wrap:wrap;gap:0.5rem;padding:1rem 1.5rem;background:#e2e8f0;border-bottom:1px solid #cbd5e1;}",
-                  ".tab-btn{border:1px solid #94a3b8;background:#fff;color:#1e293b;padding:0.45rem 0.9rem;border-radius:6px;cursor:pointer;font-weight:600;}",
-                  ".tab-btn.active{background:#0284c7;color:#fff;border-color:#0284c7;}",
-                  "main{max-width:1150px;margin:1.5rem auto;padding:0 1rem;}",
-                  ".stn-panel{display:none;}.stn-panel.active{display:block;}",
-                  ".card{background:#fff;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:1.5rem;padding:1rem;}",
-                  ".card-header{display:flex;justify-content:space-between;font-size:0.85rem;color:#475569;margin-bottom:0.75rem;font-weight:600;}",
-                  ".card-header a{color:#0284c7;text-decoration:none;}",
-                  ".card img{width:100%;height:auto;display:block;border-radius:4px;}",
-                  "</style></head><body><header><div>",
-                  "<h1>USAPI Rainwater Catchment &amp; SPI Summary</h1>",
-                  "<p class='header-contact'>Questions: Royce Fontenot <a href='mailto:royce.fontenot@noaa.gov'>royce.fontenot@noaa.gov</a></p>",
-                  f"<p class='header-meta'>Automatically updated via GitHub Actions &bull; Last run: {updated_utc}</p>",
-                  f"</div><a class='rerun-btn' href='{workflow_url}' target='_blank' rel='noopener'>&#8635; Update Data</a></header>",
-                  f"<nav class='tabs'>{''.join(tabs_html) if tabs_html else '<span>No matching graphics found.</span>'}</nav>",
-                  f"<main>{''.join(panels_html)}</main><script>",
-                  "function showStation(id,btn){document.querySelectorAll('.stn-panel').forEach(e=>e.classList.remove('active'));",
-                  "document.querySelectorAll('.tab-btn').forEach(e=>e.classList.remove('active'));",
-                  "document.getElementById(id).classList.add('active');btn.classList.add('active');}",
-                  "</script></body></html>",
-              ]
-              with open("index.html", "w", encoding="utf-8") as f:
-                  f.write("".join(html_parts))
-              with open(".nojekyll", "w", encoding="utf-8") as f:
-                  f.write("")
-              print(f"Built index.html with {len(stations)} station tab(s).")
+          rc = subprocess.call([sys.executable, "build_webpage.py"])
+          if rc != 0:
+              sys.exit(rc)
 
       - name: Upload PNG outputs and HTML as workflow artifact
         uses: actions/upload-artifact@v7
