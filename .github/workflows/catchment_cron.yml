@@ -2,10 +2,8 @@ name: Catchment & SPI Cron Pipeline
 
 on:
   schedule:
-    # Daily run at 06:00 UTC
-    - cron: "0 6 * * *"
-    # TEMPORARY TEST: 16:05 UTC today (Dec 8, 2026) — remove after verifying
-    - cron: "5 16 8 12 *"
+ # TEMPORARY RECURRING TEST: every 5 minutes — switch back to "0 6 * * *" once verified
+    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       stations:
