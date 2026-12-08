@@ -2,8 +2,7 @@ name: Catchment & SPI Cron Pipeline
 
 on:
   schedule:
-    # TEMPORARY RECURRING TEST: every 5 minutes — switch back to "0 6 * * *" once verified 
-    - cron: "45 18 * * *"
+    - cron: "30 22 * * *"
   workflow_dispatch:
     inputs:
       stations:
@@ -42,12 +41,13 @@ jobs:
           if [ -f "requirements.txt" ]; then
             pip install -r requirements.txt
           else
-            pip install "numpy>=1.26,<3.0" "pandas>=2.1,<3.0" "matplotlib>=3.8,<4.0" "scipy>=1.11,<2.0"
+            pip install "numpy>=1.26,<3.0" "pandas>=2.1,<3.0" "matplotlib>=3.8,<4.0" "scipy>=1.11,<2.0" "pillow>=10.0,<12.0"
           fi
 
       - name: Run Catchment & SPI pipeline (WERI & All-Tank 7/14/30d Comparisons)
         shell: python
         run: |
+          from datetime import datetime, timezone
           import glob
           import json
           import os
@@ -56,6 +56,7 @@ jobs:
 
           raw_stns = os.environ.get("INPUT_STATIONS", "").strip()
           months = int(os.environ.get("INPUT_MONTHS", "24") or "24")
+          run_utc_str = f"Run: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"
 
           if os.path.isfile("tw_catchment_cron.py"):
               cmd = [
@@ -69,144 +70,198 @@ jobs:
               ]
               if raw_stns:
                   cmd.extend(["--stations", raw_stns])
-              sys.exit(subprocess.call(cmd))
-
-          notebooks = sorted(glob.glob("**/*.ipynb", recursive=True))
-          target_nb = next(
-              (p for p in notebooks if "USAPI_Rainwater_Capture_Drought_Data" in p),
-              notebooks[0] if notebooks else None,
-          )
-
-          if not target_nb:
-              sys.exit("Error: Neither tw_catchment_cron.py nor any .ipynb notebook was found.")
-
-          print(f"Executing notebook headlessly: {target_nb}")
-          with open(target_nb, "r", encoding="utf-8") as f:
-              nb = json.load(f)
-
-          code_lines = []
-          for cell in nb.get("cells", []):
-              if cell.get("cell_type") == "code":
-                  for line in cell.get("source", []):
-                      if line.strip() != "launch_jupyter_ui()":
-                          code_lines.append(line)
-
-          ns = {"__name__": "__main__"}
-          exec("".join(code_lines), ns)
-
-          plt = ns["plt"]
-          np = ns["np"]
-          CatchmentPlotter = ns["CatchmentPlotter"]
-
-          def plot_all_three_tanks_7_14_30(self):
-              df7, df14, df30 = self.subsets[7], self.subsets[14], self.subsets[30]
-              if df30.empty:
-                  return None
-
-              tank_configs = [
-                  (1000, "TR155_1000_Vol", "1,000 L (~264 gal) Tank"),
-                  (1900, "TR155_1900_Vol", "1,900 L (~502 gal) Tank"),
-                  (3800, "TR155_3800_Vol", "3,800 L (~1,004 gal) Tank"),
-              ]
-
-              merged_dates = (
-                  df30[["Date"]]
-                  .merge(df14[["Date"]], on="Date", how="inner")
-                  .merge(df7[["Date"]], on="Date", how="inner")
-              )
-              if merged_dates.empty:
-                  return None
-
-              plot_dates = merged_dates["Date"].tolist()
-              x = np.arange(len(plot_dates))
-              months_lbl = max(1, round(len(plot_dates) / 30))
-
-              fig, axes = plt.subplots(3, 1, figsize=(11, 11.2), sharex=True)
-              fig.suptitle(
-                  self._wrap_title(
-                      f"TR-155 Storage Comparison (7, 14 & 30-Day Rolling) Across All Tank Sizes: {self.st_name}\n"
-                      f"(Last {months_lbl} Months)",
-                      width=70,
-                  ),
-                  fontsize=13,
-                  fontweight="bold",
-                  y=0.98,
+              rc = subprocess.call(cmd)
+              if rc != 0:
+                  sys.exit(rc)
+          else:
+              notebooks = sorted(glob.glob("**/*.ipynb", recursive=True))
+              target_nb = next(
+                  (p for p in notebooks if "USAPI_Rainwater_Capture_Drought_Data" in p),
+                  notebooks[0] if notebooks else None,
               )
 
-              for ax, (sz, col, label_str) in zip(axes, tank_configs):
-                  m = (
-                      merged_dates.merge(
-                          df30[["Date", col]].rename(columns={col: "v30"}), on="Date"
-                      )
-                      .merge(
-                          df14[["Date", col]].rename(columns={col: "v14"}), on="Date"
-                      )
-                      .merge(
-                          df7[["Date", col]].rename(columns={col: "v7"}), on="Date"
-                      )
+              if not target_nb:
+                  sys.exit("Error: Neither tw_catchment_cron.py nor any .ipynb notebook was found.")
+
+              print(f"Executing notebook headlessly: {target_nb}")
+              with open(target_nb, "r", encoding="utf-8") as f:
+                  nb = json.load(f)
+
+              code_lines = []
+              for cell in nb.get("cells", []):
+                  if cell.get("cell_type") == "code":
+                      for line in cell.get("source", []):
+                          if line.strip() != "launch_jupyter_ui()":
+                              code_lines.append(line)
+
+              ns = {"__name__": "__main__"}
+              exec("".join(code_lines), ns)
+
+              plt = ns["plt"]
+              np = ns["np"]
+              CatchmentPlotter = ns["CatchmentPlotter"]
+
+              def plot_all_three_tanks_7_14_30(self):
+                  df7, df14, df30 = self.subsets[7], self.subsets[14], self.subsets[30]
+                  if df30.empty:
+                      return None
+
+                  tank_configs = [
+                      (1000, "TR155_1000_Vol", "1,000 L (~264 gal) Tank"),
+                      (1900, "TR155_1900_Vol", "1,900 L (~502 gal) Tank"),
+                      (3800, "TR155_3800_Vol", "3,800 L (~1,004 gal) Tank"),
+                  ]
+
+                  merged_dates = (
+                      df30[["Date"]]
+                      .merge(df14[["Date"]], on="Date", how="inner")
+                      .merge(df7[["Date"]], on="Date", how="inner")
                   )
-                  ax.plot(x, m["v30"].values, color="teal", lw=2.0, label=f"30-Day Rolling ({sz}L)", zorder=2)
-                  ax.plot(x, m["v14"].values, color="royalblue", lw=1.5, alpha=0.9, label=f"14-Day Rolling ({sz}L)", zorder=3)
-                  ax.plot(x, m["v7"].values, color="darkorange", lw=1.1, alpha=0.85, label=f"7-Day Rolling ({sz}L)", zorder=4)
-                  ax.set_ylabel("Storage Vol (gal)")
-                  ax.set_title(f"TR-155 Constrained Storage — {label_str}", fontsize=11)
-                  ax.legend(loc="upper left", bbox_to_anchor=(1.02, 1), fontsize="small")
-                  ax.grid(True, linestyle="--", alpha=0.6)
-                  ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+                  if merged_dates.empty:
+                      return None
 
-              self._format_x_axis(axes[-1], x, plot_dates)
-              fig.text(0.99, 0.015, "Prototype", ha="right", fontsize=10, color="red", weight="bold")
-              fig.tight_layout(rect=[0, 0.02, 0.80, 0.93])
-              return self._save_fig(fig, "_TR155_All_Tanks_Cont_7d_14d_30d")
+                  plot_dates = merged_dates["Date"].tolist()
+                  x = np.arange(len(plot_dates))
+                  months_lbl = max(1, round(len(plot_dates) / 30))
 
-          CatchmentPlotter.plot_all_three_tanks_7_14_30 = plot_all_three_tanks_7_14_30
-
-          stations = (
-              [s.strip() for s in raw_stns.split(",") if s.strip()]
-              if raw_stns
-              else [s[0] for s in ns["PREDEFINED_STATIONS"]]
-          )
-
-          results = ns["run_catchment_pipeline"](
-              station_ids=stations,
-              rolling_months=months,
-              selected_tank=1000,
-              output_dir="./catchment_outputs",
-              make_3panel=True,
-              make_indiv_and_combined=True,
-              make_all_tanks_dx=True,
-              make_weekly_table=True,
-          )
-          if not results:
-              sys.exit("Error: All requested stations failed to generate outputs.")
-
-          for sid in stations:
-              try:
-                  stn_name, lat, lon, raw_dates, raw_p = ns["fetch_acis_station"](sid)
-                  dates, p_clean, flags, _ = ns["impute_daily_precip"](raw_dates, raw_p)
-                  formatted_stn = f"{stn_name}, {sid.upper()}"
-                  safe_stn = (
-                      "".join([c for c in f"{stn_name}_{sid}" if c.isalnum() or c in " _-"])
-                      .strip()
-                      .replace(" ", "_")
+                  fig, axes = plt.subplots(3, 1, figsize=(11, 11.2), sharex=True)
+                  fig.suptitle(
+                      self._wrap_title(
+                          f"TR-155 Storage Comparison (7, 14 & 30-Day Rolling) Across All Tank Sizes: {self.st_name}\n"
+                          f"(Last {months_lbl} Months)",
+                          width=70,
+                      ),
+                      fontsize=13,
+                      fontweight="bold",
+                      y=0.98,
                   )
-                  model = ns["CatchmentSPIModel"](formatted_stn, dates, lat, lon, p_clean, flags=flags)
-                  stn_out_dir = os.path.join("./catchment_outputs", safe_stn)
 
-                  p_multi = CatchmentPlotter(
-                      model, stn_out_dir, safe_stn, rolling_months=months, selected_tank=1000
-                  )
-                  p_multi.plot_all_three_tanks_7_14_30()
-
-                  for extra_tank in [1900, 3800]:
-                      p_extra = CatchmentPlotter(
-                          model, stn_out_dir, safe_stn, rolling_months=months, selected_tank=extra_tank
+                  for ax, (sz, col, label_str) in zip(axes, tank_configs):
+                      m = (
+                          merged_dates.merge(
+                              df30[["Date", col]].rename(columns={col: "v30"}), on="Date"
+                          )
+                          .merge(
+                              df14[["Date", col]].rename(columns={col: "v14"}), on="Date"
+                          )
+                          .merge(
+                              df7[["Date", col]].rename(columns={col: "v7"}), on="Date"
+                          )
                       )
-                      for win in [7, 14, 30]:
-                          p_extra.plot_3panel_weri_tr155_spi(win)
-                  print(f"   [EXTRA] Generated all-tank 7/14/30d & 1900L/3800L 3-panel plots for {formatted_stn}")
-              except Exception as exc:
-                  print(f"   [WARN] Extra tank comparison plots skipped for {sid}: {exc}")
+                      ax.plot(x, m["v30"].values, color="teal", lw=2.0, label=f"30-Day Rolling ({sz}L)", zorder=2)
+                      ax.plot(x, m["v14"].values, color="royalblue", lw=1.5, alpha=0.9, label=f"14-Day Rolling ({sz}L)", zorder=3)
+                      ax.plot(x, m["v7"].values, color="darkorange", lw=1.1, alpha=0.85, label=f"7-Day Rolling ({sz}L)", zorder=4)
+                      ax.set_ylabel("Storage Vol (gal)")
+                      ax.set_title(f"TR-155 Constrained Storage — {label_str}", fontsize=11)
+                      ax.legend(loc="upper left", bbox_to_anchor=(1.02, 1), fontsize="small")
+                      ax.grid(True, linestyle="--", alpha=0.6)
+                      ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
+
+                  self._format_x_axis(axes[-1], x, plot_dates)
+                  fig.text(0.99, 0.015, "Prototype", ha="right", fontsize=10, color="red", weight="bold")
+                  fig.tight_layout(rect=[0, 0.02, 0.80, 0.93])
+                  return self._save_fig(fig, "_TR155_All_Tanks_Cont_7d_14d_30d")
+
+              CatchmentPlotter.plot_all_three_tanks_7_14_30 = plot_all_three_tanks_7_14_30
+
+              stations = (
+                  [s.strip() for s in raw_stns.split(",") if s.strip()]
+                  if raw_stns
+                  else [s[0] for s in ns["PREDEFINED_STATIONS"]]
+              )
+
+              results = ns["run_catchment_pipeline"](
+                  station_ids=stations,
+                  rolling_months=months,
+                  selected_tank=1000,
+                  output_dir="./catchment_outputs",
+                  make_3panel=True,
+                  make_indiv_and_combined=True,
+                  make_all_tanks_dx=True,
+                  make_weekly_table=True,
+              )
+              if not results:
+                  sys.exit("Error: All requested stations failed to generate outputs.")
+
+              for sid in stations:
+                  try:
+                      stn_name, lat, lon, raw_dates, raw_p = ns["fetch_acis_station"](sid)
+                      dates, p_clean, flags, _ = ns["impute_daily_precip"](raw_dates, raw_p)
+                      formatted_stn = f"{stn_name}, {sid.upper()}"
+                      safe_stn = (
+                          "".join([c for c in f"{stn_name}_{sid}" if c.isalnum() or c in " _-"])
+                          .strip()
+                          .replace(" ", "_")
+                      )
+                      model = ns["CatchmentSPIModel"](formatted_stn, dates, lat, lon, p_clean, flags=flags)
+                      stn_out_dir = os.path.join("./catchment_outputs", safe_stn)
+
+                      p_multi = CatchmentPlotter(
+                          model, stn_out_dir, safe_stn, rolling_months=months, selected_tank=1000
+                      )
+                      p_multi.plot_all_three_tanks_7_14_30()
+
+                      for extra_tank in [1900, 3800]:
+                          p_extra = CatchmentPlotter(
+                              model, stn_out_dir, safe_stn, rolling_months=months, selected_tank=extra_tank
+                          )
+                          for win in [7, 14, 30]:
+                              p_extra.plot_3panel_weri_tr155_spi(win)
+                      print(f"   [EXTRA] Generated all-tank 7/14/30d & 1900L/3800L 3-panel plots for {formatted_stn}")
+                  except Exception as exc:
+                      print(f"   [WARN] Extra tank comparison plots skipped for {sid}: {exc}")
+
+          # Stamp UTC run time in the bottom-right corner of every generated PNG
+          png_files = sorted(glob.glob("./catchment_outputs/**/*.png", recursive=True))
+          stamped_count = 0
+          try:
+              from PIL import Image, ImageDraw, ImageFont
+
+              font = ImageFont.load_default()
+              for png_path in png_files:
+                  with Image.open(png_path) as im:
+                      img = im.convert("RGBA")
+                      overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+                      draw = ImageDraw.Draw(overlay)
+                      bbox = draw.textbbox((0, 0), run_utc_str, font=font)
+                      tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+                      pad = 6
+                      x0 = max(0, img.width - tw - pad * 2 - 8)
+                      y0 = max(0, img.height - th - pad * 2 - 6)
+                      draw.rectangle(
+                          [x0, y0, x0 + tw + pad * 2, y0 + th + pad * 2],
+                          fill=(255, 255, 255, 215),
+                      )
+                      draw.text((x0 + pad, y0 + pad), run_utc_str, fill=(30, 41, 59, 255), font=font)
+                      out_img = Image.alpha_composite(img, overlay).convert(im.mode)
+                      out_img.save(png_path)
+                      stamped_count += 1
+          except ImportError:
+              import matplotlib.image as mpimg
+              import matplotlib.pyplot as plt
+
+              for png_path in png_files:
+                  arr = mpimg.imread(png_path)
+                  h, w = arr.shape[:2]
+                  fig = plt.figure(figsize=(w / 100.0, h / 100.0), dpi=100)
+                  ax = fig.add_axes([0, 0, 1, 1])
+                  ax.imshow(arr)
+                  ax.axis("off")
+                  fig.text(
+                      0.99,
+                      0.01,
+                      run_utc_str,
+                      ha="right",
+                      va="bottom",
+                      fontsize=8,
+                      color="#1e293b",
+                      bbox=dict(boxstyle="round,pad=0.2", facecolor="white", alpha=0.85, edgecolor="none"),
+                  )
+                  fig.savefig(png_path, dpi=100)
+                  plt.close(fig)
+                  stamped_count += 1
+
+          print(f"Stamped '{run_utc_str}' onto {stamped_count} PNG graphic(s).")
         env:
           INPUT_STATIONS: ${{ github.event.inputs.stations }}
           INPUT_MONTHS: ${{ github.event.inputs.rolling_months || '24' }}
@@ -221,6 +276,7 @@ jobs:
           import urllib.parse
 
           OUTPUT_DIR = "catchment_outputs"
+          WORKFLOW_RUN_URL = "https://github.com/rfontenot-nws/USAPI_RWCS_Drought/actions/workflows/catchment_cron.yml"
 
           SHARED_SUFFIXES = [
               "_6mo_Weekly_WERI_TR155_AllTanks_Table.png",
@@ -301,13 +357,16 @@ jobs:
             <title>USAPI RWCS Drought Index and SPI Summary</title>
             <style>
               body {{ font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }}
-              header {{ background: #1e293b; color: #ffffff; padding: 1.25rem 1.5rem; }}
+              header {{ background: #1e293b; color: #ffffff; padding: 1.25rem 1.5rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }}
+              .header-left {{ max-width: 820px; }}
               header h1 {{ margin: 0 0 0.35rem 0; font-size: 1.35rem; }}
               .prototype-banner {{ margin: 0 0 0.45rem 0; font-size: 0.9rem; font-weight: 700; color: #ff4d4d; letter-spacing: 0.04em; white-space: pre-wrap; }}
               .header-meta {{ margin: 0; font-size: 0.9rem; color: #cbd5e1; }}
               .header-contact {{ margin: 0.3rem 0 0 0; font-size: 0.9rem; color: #e2e8f0; }}
               .header-contact a {{ color: #7dd3fc; text-decoration: none; }}
               .header-contact a:hover {{ text-decoration: underline; }}
+              .rerun-btn {{ display: inline-flex; align-items: center; gap: 0.4rem; background: #0284c7; color: #ffffff; font-weight: 600; font-size: 0.9rem; padding: 0.55rem 1rem; border-radius: 6px; text-decoration: none; border: 1px solid #0369a1; white-space: nowrap; }}
+              .rerun-btn:hover {{ background: #0369a1; }}
               .tabs {{ display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 1rem 1.5rem; background: #e2e8f0; border-bottom: 1px solid #cbd5e1; }}
               .tab-btn {{ border: 1px solid #94a3b8; background: #ffffff; color: #1e293b; padding: 0.45rem 0.9rem; border-radius: 6px; cursor: pointer; font-weight: 600; }}
               .tab-btn.active {{ background: #0284c7; color: #ffffff; border-color: #0284c7; }}
@@ -322,10 +381,15 @@ jobs:
           </head>
           <body>
             <header>
-              <h1>USAPI RWCS Drought Index and SPI Summary</h1>
-              <p class="prototype-banner">NWS INTERNAL PROTOTYPE   DO NOT DISTRIBUTE</p>
-              <p class="header-meta">Automatically updated via GitHub Actions &bull; Last run: {updated_utc}</p>
-              <p class="header-contact">Questions: Royce Fontenot <a href="mailto:royce.fontenot@noaa.gov">royce.fontenot@noaa.gov</a></p>
+              <div class="header-left">
+                <h1>USAPI RWCS Drought Index and SPI Summary</h1>
+                <p class="prototype-banner">NWS INTERNAL PROTOTYPE   DO NOT DISTRIBUTE</p>
+                <p class="header-meta">Automatically updated via GitHub Actions &bull; Last run: {updated_utc}</p>
+                <p class="header-contact">Questions: Royce Fontenot <a href="mailto:royce.fontenot@noaa.gov">royce.fontenot@noaa.gov</a></p>
+              </div>
+              <a class="rerun-btn" href="{WORKFLOW_RUN_URL}" target="_blank" rel="noopener" title="Open GitHub Actions to run the workflow on demand">
+                &#8635; Update Data
+              </a>
             </header>
             <nav class="tabs">
               {"".join(tabs_html) if tabs_html else "<span>No matching graphics found.</span>"}
@@ -385,3 +449,10 @@ jobs:
             git commit -m "chore: update catchment graphics & webpage ($(date -u +'%Y-%m-%d %H:%M UTC'))"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+```[cite: 2, 5]
+
+### Notes on Both Changes
+* **Bottom-right graphic label:** Stamps `Run: YYYY-MM-DD HH:MM UTC` onto every PNG under `catchment_outputs/` at the end of the pipeline step, covering both standard outputs and extra 7/14/30-day or multi-tank plots[cite: 5]. If you also maintain `build_webpage.py` separately in the repo root, keep its HTML template aligned with the `rerun-btn` header layout above[cite: 3, 5].
+* **On-demand button security:** Because `index.html` is served publicly on GitHub Pages, triggering a GitHub Actions `workflow_dispatch` directly from a browser button without leaving the page would require exposing a token or using a small backend/proxy service; linking to the workflow page lets authorized users click **Run workflow** directly in GitHub Actions without exposing credentials.
+
+Would you also like to switch the cron schedule back from `"45 18 * * *"` to your daily `"0 6 * * *"` schedule once your test finishes?
