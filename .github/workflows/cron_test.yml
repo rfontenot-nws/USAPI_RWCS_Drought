@@ -1,5 +1,5 @@
 name: Cron Test
-#test
+#tests
 on:
   schedule:
     - cron: "*/5 * * * *"
