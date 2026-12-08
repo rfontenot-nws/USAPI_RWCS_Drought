@@ -5,7 +5,6 @@ import sys
 import urllib.parse
 
 OUTPUT_DIR = "catchment_outputs"
-WORKFLOW_RUN_URL = "https://github.com/rfontenot-nws/USAPI_RWCS_Drought/actions/workflows/catchment_cron.yml"
 
 SHARED_SUFFIXES = [
     "_6mo_Weekly_WERI_TR155_AllTanks_Table.png",
@@ -88,15 +87,13 @@ def build_site():
   <title>USAPI Rainwater Catchment &amp; SPI Summary</title>
   <style>
     body {{ font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }}
-    header {{ background: #1e293b; color: #ffffff; padding: 1.25rem 1.5rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }}
+    header {{ background: #1e293b; color: #ffffff; padding: 1.25rem 1.5rem; }}
     .header-left {{ max-width: 820px; }}
     header h1 {{ margin: 0 0 0.35rem 0; font-size: 1.35rem; }}
     .header-contact {{ margin: 0.25rem 0 0.35rem 0; font-size: 0.92rem; color: #e2e8f0; }}
     .header-contact a {{ color: #7dd3fc; text-decoration: none; }}
     .header-contact a:hover {{ text-decoration: underline; }}
     .header-meta {{ margin: 0; font-size: 0.9rem; color: #cbd5e1; }}
-    .rerun-btn {{ display: inline-flex; align-items: center; gap: 0.4rem; background: #0284c7; color: #ffffff; font-weight: 600; font-size: 0.9rem; padding: 0.55rem 1rem; border-radius: 6px; text-decoration: none; border: 1px solid #0369a1; white-space: nowrap; }}
-    .rerun-btn:hover {{ background: #0369a1; }}
     .tabs {{ display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 1rem 1.5rem; background: #e2e8f0; border-bottom: 1px solid #cbd5e1; }}
     .tab-btn {{ border: 1px solid #94a3b8; background: #ffffff; color: #1e293b; padding: 0.45rem 0.9rem; border-radius: 6px; cursor: pointer; font-weight: 600; }}
     .tab-btn.active {{ background: #0284c7; color: #ffffff; border-color: #0284c7; }}
@@ -116,7 +113,6 @@ def build_site():
       <p class="header-contact">Questions: Royce Fontenot <a href="mailto:royce.fontenot@noaa.gov">royce.fontenot@noaa.gov</a></p>
       <p class="header-meta">Automatically updated via GitHub Actions &bull; Last run: {updated_utc}</p>
     </div>
-    <a class="rerun-btn" href="{WORKFLOW_RUN_URL}" target="_blank" rel="noopener" title="Open GitHub Actions to run the workflow on demand">&#8635; Update Data</a>
   </header>
   <nav class="tabs">
     {"".join(tabs_html) if tabs_html else "<span>No matching graphics found.</span>"}
