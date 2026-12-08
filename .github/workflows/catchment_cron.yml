@@ -345,10 +345,10 @@ jobs:
                   "body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#f8fafc;color:#0f172a;}"
                   "header{background:#1e293b;color:#fff;padding:1.25rem 1.5rem;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;}"
                   "header h1{margin:0 0 0.35rem 0;font-size:1.35rem;}"
+                  ".header-contact{margin:0 0 0.35rem 0;font-size:0.9rem;color:#e2e8f0;}"
+                  ".header-contact a{color:#7dd3fc;text-decoration:none;}"
                   ".prototype-banner{margin:0 0 0.45rem 0;font-size:0.9rem;font-weight:700;color:#ff4d4d;letter-spacing:0.04em;white-space:pre-wrap;}"
                   ".header-meta{margin:0;font-size:0.9rem;color:#cbd5e1;}"
-                  ".header-contact{margin:0.3rem 0 0 0;font-size:0.9rem;color:#e2e8f0;}"
-                  ".header-contact a{color:#7dd3fc;text-decoration:none;}"
                   ".rerun-btn{display:inline-flex;align-items:center;gap:0.4rem;background:#0284c7;color:#fff;font-weight:600;font-size:0.9rem;padding:0.55rem 1rem;border-radius:6px;text-decoration:none;border:1px solid #0369a1;white-space:nowrap;}"
                   ".tabs{display:flex;flex-wrap:wrap;gap:0.5rem;padding:1rem 1.5rem;background:#e2e8f0;border-bottom:1px solid #cbd5e1;}"
                   ".tab-btn{border:1px solid #94a3b8;background:#fff;color:#1e293b;padding:0.45rem 0.9rem;border-radius:6px;cursor:pointer;font-weight:600;}"
@@ -361,9 +361,9 @@ jobs:
                   ".card img{width:100%;height:auto;display:block;border-radius:4px;}"
                   "</style></head><body><header><div>"
                   "<h1>USAPI RWCS Drought Index and SPI Summary</h1>"
+                  "<p class='header-contact'>Questions: Royce Fontenot <a href='mailto:royce.fontenot@noaa.gov'>royce.fontenot@noaa.gov</a></p>"
                   "<p class='prototype-banner'>NWS INTERNAL PROTOTYPE   DO NOT DISTRIBUTE</p>"
                   f"<p class='header-meta'>Automatically updated via GitHub Actions &bull; Last run: {updated_utc}</p>"
-                  "<p class='header-contact'>Questions: Royce Fontenot <a href='mailto:royce.fontenot@noaa.gov'>royce.fontenot@noaa.gov</a></p>"
                   f"</div><a class='rerun-btn' href='{workflow_url}' target='_blank' rel='noopener'>&#8635; Update Data</a></header>"
                   f"<nav class='tabs'>{''.join(tabs_html) if tabs_html else '<span>No matching graphics found.</span>'}</nav>"
                   f"<main>{''.join(panels_html)}</main><script>"
@@ -425,3 +425,6 @@ jobs:
           else:
               run_cmd(["git", "commit", "-m", f"chore: update catchment graphics & webpage ({stamp})"])
               run_cmd(["git", "push", "origin", f"HEAD:{branch}"])
+```[cite: 2, 5]
+
+If you also use `build_webpage.py` directly in the repository, make sure the `<p class="header-contact">Questions: Royce Fontenot <a href="mailto:royce.fontenot@noaa.gov">royce.fontenot@noaa.gov</a></p>` line is placed right below `<h1>` in `build_webpage.py` as well[cite: 3, 5].
