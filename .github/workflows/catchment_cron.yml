@@ -214,27 +214,43 @@ jobs:
                   except Exception as exc:
                       print(f"   [WARN] Extra tank comparison plots skipped for {sid}: {exc}")
 
+          # Stamp a large, legible UTC run time in the bottom-right corner of every generated PNG
           png_files = sorted(glob.glob("./catchment_outputs/**/*.png", recursive=True))
           stamped_count = 0
+          font_candidates = [
+              "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+              "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+          ]
+          font_path = next((p for p in font_candidates if os.path.isfile(p)), None)
+
           try:
               from PIL import Image, ImageDraw, ImageFont
 
-              font = ImageFont.load_default()
               for png_path in png_files:
                   with Image.open(png_path) as im:
                       img = im.convert("RGBA")
                       overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
                       draw = ImageDraw.Draw(overlay)
+                      target_px = max(18, min(32, int(img.width * 0.018)))
+                      if font_path:
+                          font = ImageFont.truetype(font_path, size=target_px)
+                      else:
+                          font = ImageFont.load_default(size=target_px) if hasattr(ImageFont.load_default(), "getbbox") else ImageFont.load_default()
                       bbox = draw.textbbox((0, 0), run_utc_str, font=font)
                       tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-                      pad = 6
-                      x0 = max(0, img.width - tw - pad * 2 - 8)
-                      y0 = max(0, img.height - th - pad * 2 - 6)
-                      draw.rectangle(
-                          [x0, y0, x0 + tw + pad * 2, y0 + th + pad * 2],
-                          fill=(255, 255, 255, 215),
+                      pad_x = max(10, int(target_px * 0.45))
+                      pad_y = max(6, int(target_px * 0.3))
+                      margin = max(12, int(target_px * 0.5))
+                      x0 = max(0, img.width - tw - pad_x * 2 - margin)
+                      y0 = max(0, img.height - th - pad_y * 2 - margin)
+                      draw.rounded_rectangle(
+                          [x0, y0, x0 + tw + pad_x * 2, y0 + th + pad_y * 2],
+                          radius=8,
+                          fill=(15, 23, 42, 230),
+                          outline=(148, 163, 184, 255),
+                          width=2,
                       )
-                      draw.text((x0 + pad, y0 + pad), run_utc_str, fill=(30, 41, 59, 255), font=font)
+                      draw.text((x0 + pad_x, y0 + pad_y), run_utc_str, fill=(255, 255, 255, 255), font=font)
                       out_img = Image.alpha_composite(img, overlay).convert(im.mode)
                       out_img.save(png_path)
                       stamped_count += 1
@@ -250,14 +266,15 @@ jobs:
                   ax.imshow(arr)
                   ax.axis("off")
                   fig.text(
-                      0.99,
-                      0.01,
+                      0.985,
+                      0.015,
                       run_utc_str,
                       ha="right",
                       va="bottom",
-                      fontsize=8,
-                      color="#1e293b",
-                      bbox=dict(boxstyle="round,pad=0.2", facecolor="white", alpha=0.85, edgecolor="none"),
+                      fontsize=13,
+                      fontweight="bold",
+                      color="#ffffff",
+                      bbox=dict(boxstyle="round,pad=0.35", facecolor="#0f172a", alpha=0.9, edgecolor="#94a3b8"),
                   )
                   fig.savefig(png_path, dpi=100)
                   plt.close(fig)
@@ -275,13 +292,52 @@ jobs:
           import sys
           import urllib.parse
 
+          workflow_url = "https://github.com/rfontenot-nws/USAPI_RWCS_Drought/actions/workflows/catchment_cron.yml"
+          header_extras_html = (
+              '<p class="header-contact">Questions: Royce Fontenot '
+              '<a href="mailto:royce.fontenot@noaa.gov">royce.fontenot@noaa.gov</a></p>'
+              f'<a class="rerun-btn" href="{workflow_url}" target="_blank" rel="noopener">&#8635; Update Data</a>'
+          )
+
           if os.path.isfile("build_webpage.py"):
+              with open("build_webpage.py", "r", encoding="utf-8") as f:
+                  bw_src = f.read()
+
+              updated_bw = bw_src
+              if "rerun-btn" not in updated_bw:
+                  btn_css = (
+                      ".rerun-btn{display:inline-flex;align-items:center;gap:0.4rem;background:#0284c7;"
+                      "color:#fff;font-weight:600;font-size:0.9rem;padding:0.55rem 1rem;border-radius:6px;"
+                      "text-decoration:none;border:1px solid #0369a1;white-space:nowrap;}"
+                      ".rerun-btn:hover{background:#0369a1;}"
+                      ".header-contact{margin:0.3rem 0 0 0;font-size:0.92rem;color:#e2e8f0;}"
+                      ".header-contact a{color:#7dd3fc;text-decoration:none;}"
+                  )
+                  if "</style>" in updated_bw:
+                      updated_bw = updated_bw.replace("</style>", btn_css + "\n</style>", 1)
+
+                  contact_tag = (
+                      '<p class="header-contact">Questions: Royce Fontenot '
+                      '<a href="mailto:royce.fontenot@noaa.gov">royce.fontenot@noaa.gov</a></p>'
+                  )
+                  btn_tag = (
+                      f'<a class="rerun-btn" href="{workflow_url}" target="_blank" rel="noopener">'
+                      "&#8635; Update Data</a>"
+                  )
+                  if "</h1>" in updated_bw:
+                      updated_bw = updated_bw.replace("</h1>", "</h1>\n  " + contact_tag, 1)
+                  if "</header>" in updated_bw:
+                      updated_bw = updated_bw.replace("</header>", "  " + btn_tag + "\n</header>", 1)
+
+              if updated_bw != bw_src:
+                  with open("build_webpage.py", "w", encoding="utf-8") as f:
+                      f.write(updated_bw)
+
               rc = subprocess.call([sys.executable, "build_webpage.py"])
               if rc != 0:
                   sys.exit(rc)
           else:
               output_dir = "catchment_outputs"
-              workflow_url = "https://github.com/rfontenot-nws/USAPI_RWCS_Drought/actions/workflows/catchment_cron.yml"
               shared_suffixes = [
                   "_6mo_Weekly_WERI_TR155_AllTanks_Table.png",
                   "_WERI_TR155_SPI_Cont30d.png",
@@ -345,11 +401,11 @@ jobs:
                   "body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#f8fafc;color:#0f172a;}",
                   "header{background:#1e293b;color:#fff;padding:1.25rem 1.5rem;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;}",
                   "header h1{margin:0 0 0.35rem 0;font-size:1.35rem;}",
-                  ".header-contact{margin:0 0 0.35rem 0;font-size:0.9rem;color:#e2e8f0;}",
+                  ".header-contact{margin:0.25rem 0 0.35rem 0;font-size:0.92rem;color:#e2e8f0;}",
                   ".header-contact a{color:#7dd3fc;text-decoration:none;}",
-                  ".prototype-banner{margin:0 0 0.45rem 0;font-size:0.9rem;font-weight:700;color:#ff4d4d;letter-spacing:0.04em;white-space:pre-wrap;}",
                   ".header-meta{margin:0;font-size:0.9rem;color:#cbd5e1;}",
                   ".rerun-btn{display:inline-flex;align-items:center;gap:0.4rem;background:#0284c7;color:#fff;font-weight:600;font-size:0.9rem;padding:0.55rem 1rem;border-radius:6px;text-decoration:none;border:1px solid #0369a1;white-space:nowrap;}",
+                  ".rerun-btn:hover{background:#0369a1;}",
                   ".tabs{display:flex;flex-wrap:wrap;gap:0.5rem;padding:1rem 1.5rem;background:#e2e8f0;border-bottom:1px solid #cbd5e1;}",
                   ".tab-btn{border:1px solid #94a3b8;background:#fff;color:#1e293b;padding:0.45rem 0.9rem;border-radius:6px;cursor:pointer;font-weight:600;}",
                   ".tab-btn.active{background:#0284c7;color:#fff;border-color:#0284c7;}",
@@ -360,9 +416,8 @@ jobs:
                   ".card-header a{color:#0284c7;text-decoration:none;}",
                   ".card img{width:100%;height:auto;display:block;border-radius:4px;}",
                   "</style></head><body><header><div>",
-                  "<h1>USAPI RWCS Drought Index and SPI Summary</h1>",
+                  "<h1>USAPI Rainwater Catchment &amp; SPI Summary</h1>",
                   "<p class='header-contact'>Questions: Royce Fontenot <a href='mailto:royce.fontenot@noaa.gov'>royce.fontenot@noaa.gov</a></p>",
-                  "<p class='prototype-banner'>NWS INTERNAL PROTOTYPE   DO NOT DISTRIBUTE</p>",
                   f"<p class='header-meta'>Automatically updated via GitHub Actions &bull; Last run: {updated_utc}</p>",
                   f"</div><a class='rerun-btn' href='{workflow_url}' target='_blank' rel='noopener'>&#8635; Update Data</a></header>",
                   f"<nav class='tabs'>{''.join(tabs_html) if tabs_html else '<span>No matching graphics found.</span>'}</nav>",
