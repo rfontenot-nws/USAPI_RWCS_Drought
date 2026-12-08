@@ -1,0 +1,33 @@
+name: Cron Test
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  hello-world-cron:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Append hello world and date to text file
+        run: |
+          {
+            echo "hello world"
+            date -u +"%Y-%m-%d %H:%M:%S UTC"
+          } >> cron_test.txt
+
+      - name: Commit and push cron_test.txt
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git add cron_test.txt
+          git commit -m "test: cron hello world ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
