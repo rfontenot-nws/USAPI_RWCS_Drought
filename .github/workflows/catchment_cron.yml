@@ -91,7 +91,7 @@ jobs:
           sanitized_input_stns = _sanitize_stations_csv(raw_stns)
           months = int(os.environ.get("INPUT_MONTHS", "24") or "24")
           run_utc_str = f"Run: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"
-          eval_banner_str = "For Internal NWS Evaluation Only"
+          eval_line_str = "For Internal NWS Evaluation Only"
 
           if os.path.isfile("tw_catchment_cron.py"):
               cmd = [
@@ -361,34 +361,30 @@ jobs:
                       overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
                       draw = ImageDraw.Draw(overlay)
 
-                      # Top-center banner below the graphic title: "For Internal NWS Evaluation Only"
-                      banner_px = max(18, min(30, int(img.width * 0.017)))
+                      # Plain line of red text slightly smaller than the title, placed cleanly below the title
+                      line_px = max(14, min(22, int(img.width * 0.013)))
                       if font_path:
-                          banner_font = ImageFont.truetype(font_path, size=banner_px)
+                          line_font = ImageFont.truetype(font_path, size=line_px)
                       else:
-                          banner_font = (
-                              ImageFont.load_default(size=banner_px)
+                          line_font = (
+                              ImageFont.load_default(size=line_px)
                               if hasattr(ImageFont.load_default(), "getbbox")
                               else ImageFont.load_default()
                           )
-                      b_bbox = draw.textbbox((0, 0), eval_banner_str, font=banner_font)
-                      btw, bth = b_bbox[2] - b_bbox[0], b_bbox[3] - b_bbox[1]
-                      b_pad_x = max(14, int(banner_px * 0.6))
-                      b_pad_y = max(6, int(banner_px * 0.28))
-                      b_y0 = max(36, int(img.height * 0.048))
-                      b_x0 = max(8, int((img.width - (btw + b_pad_x * 2)) / 2))
-                      draw.rounded_rectangle(
-                          [b_x0, b_y0, b_x0 + btw + b_pad_x * 2, b_y0 + bth + b_pad_y * 2],
-                          radius=6,
-                          fill=(255, 241, 242, 245),
-                          outline=(220, 38, 38, 255),
-                          width=2,
+                      l_bbox = draw.textbbox((0, 0), eval_line_str, font=line_font)
+                      ltw, lth = l_bbox[2] - l_bbox[0], l_bbox[3] - l_bbox[1]
+                      l_y0 = max(28, int(img.height * 0.036))
+                      l_x0 = max(8, int((img.width - ltw) / 2))
+                      # Clean white strip behind the line so it never overlaps text below it
+                      draw.rectangle(
+                          [0, l_y0 - 2, img.width, l_y0 + lth + 4],
+                          fill=(255, 255, 255, 255),
                       )
                       draw.text(
-                          (b_x0 + b_pad_x, b_y0 + b_pad_y - b_bbox[1]),
-                          eval_banner_str,
-                          fill=(220, 38, 38, 255),
-                          font=banner_font,
+                          (l_x0, l_y0 - l_bbox[1]),
+                          eval_line_str,
+                          fill=(210, 30, 30, 255),
+                          font=line_font,
                       )
 
                       # Bottom-right UTC run-time stamp
@@ -433,14 +429,14 @@ jobs:
                   ax.axis("off")
                   fig.text(
                       0.5,
-                      0.935,
-                      eval_banner_str,
+                      0.955,
+                      eval_line_str,
                       ha="center",
                       va="center",
-                      fontsize=13,
+                      fontsize=11,
                       fontweight="bold",
-                      color="#dc2626",
-                      bbox=dict(boxstyle="round,pad=0.35", facecolor="#fff1f2", alpha=0.96, edgecolor="#dc2626", linewidth=1.5),
+                      color="#d21e1e",
+                      bbox=dict(boxstyle="square,pad=0.15", facecolor="#ffffff", edgecolor="none"),
                   )
                   fig.text(
                       0.985,
@@ -457,7 +453,7 @@ jobs:
                   plt.close(fig)
                   stamped_count += 1
 
-          print(f"Added '{eval_banner_str}' banner and '{run_utc_str}' onto {stamped_count} PNG graphic(s).")
+          print(f"Added '{eval_line_str}' line and '{run_utc_str}' onto {stamped_count} PNG graphic(s).")
 
       - name: Build GitHub Pages HTML dashboard
         shell: python
