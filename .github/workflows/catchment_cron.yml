@@ -3,9 +3,9 @@ name: Catchment & SPI Cron Pipeline
 on:
   schedule:
     # Daily at 23:00 UTC, 06:00 UTC, and 18:00 UTC
-    - cron: "15 23 * * *"
-    - cron: "15 6 * * *"
-    - cron: "15 18 * * *"
+    - cron: "0 23 * * *"
+    - cron: "0 6 * * *"
+    - cron: "0 18 * * *"
   workflow_dispatch:
     inputs:
       stations:
@@ -60,7 +60,33 @@ jobs:
           import subprocess
           import sys
 
+          def _extract_station_id(item):
+              if isinstance(item, str):
+                  return item.strip()
+              if isinstance(item, dict):
+                  for key in ("id", "station_id", "sid", "code", "station"):
+                      if key in item and item[key]:
+                          return str(item[key]).strip()
+              if isinstance(item, (list, tuple)) and len(item) > 0:
+                  first = item[0]
+                  if isinstance(first, str):
+                      return first.strip()
+                  if isinstance(first, dict):
+                      return _extract_station_id(first)
+              return str(item).strip()
+
+          def _sanitize_stations_csv(raw_value):
+              if not raw_value:
+                  return []
+              cleaned = []
+              for part in str(raw_value).split(","):
+                  token = part.strip()
+                  if token and token.lower() not in ("[object object]", "undefined", "null", "none"):
+                      cleaned.append(token)
+              return cleaned
+
           raw_stns = os.environ.get("INPUT_STATIONS", "").strip()
+          sanitized_input_stns = _sanitize_stations_csv(raw_stns)
           months = int(os.environ.get("INPUT_MONTHS", "24") or "24")
           run_utc_str = f"Run: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"
 
@@ -74,8 +100,8 @@ jobs:
                   "--output-dir",
                   "./catchment_outputs",
               ]
-              if raw_stns:
-                  cmd.extend(["--stations", raw_stns])
+              if sanitized_input_stns:
+                  cmd.extend(["--stations", ",".join(sanitized_input_stns)])
               rc = subprocess.call(cmd)
               if rc != 0:
                   sys.exit(rc)
@@ -170,11 +196,20 @@ jobs:
 
               CatchmentPlotter.plot_all_three_tanks_7_14_30 = plot_all_three_tanks_7_14_30
 
-              stations = (
-                  [s.strip() for s in raw_stns.split(",") if s.strip()]
-                  if raw_stns
-                  else [s[0] for s in ns["PREDEFINED_STATIONS"]]
-              )
+              if sanitized_input_stns:
+                  stations = sanitized_input_stns
+              else:
+                  raw_predef = ns.get("PREDEFINED_STATIONS", [])
+                  stations = [
+                      sid
+                      for sid in (_extract_station_id(s) for s in raw_predef)
+                      if sid and sid.lower() not in ("[object object]", "undefined", "null", "none")
+                  ]
+
+              if not stations:
+                  sys.exit("Error: No valid station IDs found in workflow input or PREDEFINED_STATIONS.")
+
+              print(f"Resolved stations ({len(stations)}): {stations}")
 
               results = ns["run_catchment_pipeline"](
                   station_ids=stations,
