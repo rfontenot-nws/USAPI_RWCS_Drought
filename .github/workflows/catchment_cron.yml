@@ -54,9 +54,11 @@ jobs:
           INPUT_MONTHS: ${{ github.event.inputs.rolling_months || '24' }}
         run: |
           from datetime import datetime, timezone
+          import functools
           import glob
           import json
           import os
+          import re
           import subprocess
           import sys
 
@@ -132,6 +134,95 @@ jobs:
               plt = ns["plt"]
               np = ns["np"]
               CatchmentPlotter = ns["CatchmentPlotter"]
+
+              TANK_GAL_MAP = {
+                  "1000L": "~264 gal",
+                  "1000": "~264 gal",
+                  "1900L": "~502 gal",
+                  "1900": "~502 gal",
+                  "3800L": "~1,004 gal",
+                  "3800": "~1,004 gal",
+              }
+
+              def _resolve_weri_gal_label(obj=None):
+                  candidates = []
+                  if obj is not None:
+                      for attr in ("weri_capacity_gal", "weri_cap_gal", "weri_gal", "weri_vol_gal"):
+                          val = getattr(obj, attr, None)
+                          if isinstance(val, (int, float)) and val > 0:
+                              candidates.append(val)
+                      sub_model = getattr(obj, "model", None)
+                      if sub_model is not None:
+                          for attr in ("weri_capacity_gal", "weri_cap_gal", "weri_gal", "weri_vol_gal"):
+                              val = getattr(sub_model, attr, None)
+                              if isinstance(val, (int, float)) and val > 0:
+                                  candidates.append(val)
+                  if candidates:
+                      return f"{candidates[0]:,.0f} gal"
+                  return "gal"
+
+              def _format_header_label(label, obj=None):
+                  text = str(label)
+                  if "(gal)" not in text:
+                      return text
+                  weri_gal_str = _resolve_weri_gal_label(obj)
+                  if "WERI" in text.upper():
+                      return re.sub(r"\(gal\)", f"({weri_gal_str})", text)
+                  for key, gal_str in TANK_GAL_MAP.items():
+                      if re.search(rf"\b{re.escape(key)}\b", text, flags=re.IGNORECASE):
+                          return re.sub(r"\(gal\)", f"({gal_str})", text)
+                  return text
+
+              _orig_ax_table = plt.Axes.table
+
+              @functools.wraps(_orig_ax_table)
+              def _patched_ax_table(self, *args, **kwargs):
+                  if "colLabels" in kwargs and kwargs["colLabels"] is not None:
+                      kwargs["colLabels"] = [_format_header_label(c) for c in kwargs["colLabels"]]
+                  tbl = _orig_ax_table(self, *args, **kwargs)
+                  for (row, col), cell in tbl.get_celld().items():
+                      if row == 0:
+                          cur = cell.get_text().get_text()
+                          updated = _format_header_label(cur)
+                          if updated != cur:
+                              cell.get_text().set_text(updated)
+                  return tbl
+
+              plt.Axes.table = _patched_ax_table
+
+              for attr_name in dir(CatchmentPlotter):
+                  if "table" in attr_name.lower() and not attr_name.startswith("__"):
+                      orig_method = getattr(CatchmentPlotter, attr_name)
+                      if callable(orig_method):
+                          @functools.wraps(orig_method)
+                          def _wrap_table_method(self, *args, __orig=orig_method, **kwargs):
+                              weri_lbl = _resolve_weri_gal_label(self)
+                              _orig_fmt = globals()["_format_header_label"]
+
+                              def _scoped_fmt(label, _obj=self, _weri=weri_lbl):
+                                  out = _orig_fmt(label, _obj)
+                                  if "(gal)" in out and "WERI" in out.upper() and _weri != "gal":
+                                      out = re.sub(r"\(gal\)", f"({_weri})", out)
+                                  return out
+
+                              globals()["_format_header_label"] = _scoped_fmt
+                              try:
+                                  res = __orig(self, *args, **kwargs)
+                              finally:
+                                  globals()["_format_header_label"] = _orig_fmt
+
+                              fig = getattr(self, "fig", None) or plt.gcf()
+                              for ax in getattr(fig, "axes", []):
+                                  for child in getattr(ax, "tables", []):
+                                      for (r, c), cell in child.get_celld().items():
+                                          if r == 0:
+                                              txt = cell.get_text().get_text()
+                                              new_txt = _scoped_fmt(txt)
+                                              if new_txt != txt:
+                                                  cell.get_text().set_text(new_txt)
+                              return res
+
+                          setattr(CatchmentPlotter, attr_name, _wrap_table_method)
 
               def plot_all_three_tanks_7_14_30(self):
                   df7, df14, df30 = self.subsets[7], self.subsets[14], self.subsets[30]
