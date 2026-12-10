@@ -361,32 +361,6 @@ jobs:
                       overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
                       draw = ImageDraw.Draw(overlay)
 
-                      # Slightly below the title so descenders never overlap
-                      approx_title_px = max(26, min(46, int(round(img.width * 0.025))))
-                      line_px = max(24, approx_title_px - 2)
-                      if font_path:
-                          line_font = ImageFont.truetype(font_path, size=line_px)
-                      else:
-                          line_font = (
-                              ImageFont.load_default(size=line_px)
-                              if hasattr(ImageFont.load_default(), "getbbox")
-                              else ImageFont.load_default()
-                          )
-                      l_bbox = draw.textbbox((0, 0), eval_line_str, font=line_font)
-                      ltw, lth = l_bbox[2] - l_bbox[0], l_bbox[3] - l_bbox[1]
-                      l_y0 = max(44, int(img.height * 0.052))
-                      l_x0 = max(8, int((img.width - ltw) / 2))
-                      draw.rectangle(
-                          [0, l_y0 - 4, img.width, l_y0 + lth + 6],
-                          fill=(255, 255, 255, 255),
-                      )
-                      draw.text(
-                          (l_x0, l_y0 - l_bbox[1]),
-                          eval_line_str,
-                          fill=(210, 30, 30, 255),
-                          font=line_font,
-                      )
-
                       # Bottom-right UTC run-time stamp
                       target_px = max(18, min(32, int(img.width * 0.018)))
                       if font_path:
@@ -413,6 +387,33 @@ jobs:
                       )
                       draw.text((x0 + pad_x, y0 + pad_y), run_utc_str, fill=(255, 255, 255, 255), font=font)
 
+                      # Bottom line just above the run stamp: "For Internal NWS Evaluation Only"
+                      approx_title_px = max(26, min(46, int(round(img.width * 0.025))))
+                      line_px = max(24, approx_title_px - 2)
+                      if font_path:
+                          line_font = ImageFont.truetype(font_path, size=line_px)
+                      else:
+                          line_font = (
+                              ImageFont.load_default(size=line_px)
+                              if hasattr(ImageFont.load_default(), "getbbox")
+                              else ImageFont.load_default()
+                          )
+                      l_bbox = draw.textbbox((0, 0), eval_line_str, font=line_font)
+                      ltw, lth = l_bbox[2] - l_bbox[0], l_bbox[3] - l_bbox[1]
+                      bottom_strip_h = lth + max(10, int(line_px * 0.45))
+                      l_y0 = max(0, y0 - bottom_strip_h - 4)
+                      l_x0 = max(8, int((img.width - ltw) / 2))
+                      draw.rectangle(
+                          [0, l_y0, img.width, min(img.height, l_y0 + bottom_strip_h)],
+                          fill=(255, 255, 255, 255),
+                      )
+                      draw.text(
+                          (l_x0, l_y0 + max(2, int((bottom_strip_h - lth) / 2)) - l_bbox[1]),
+                          eval_line_str,
+                          fill=(210, 30, 30, 255),
+                          font=line_font,
+                      )
+
                       out_img = Image.alpha_composite(img, overlay).convert(im.mode)
                       out_img.save(png_path)
                       stamped_count += 1
@@ -429,10 +430,10 @@ jobs:
                   ax.axis("off")
                   fig.text(
                       0.5,
-                      0.938,
+                      0.065,
                       eval_line_str,
                       ha="center",
-                      va="center",
+                      va="bottom",
                       fontsize=17,
                       fontweight="bold",
                       color="#d21e1e",
@@ -453,7 +454,7 @@ jobs:
                   plt.close(fig)
                   stamped_count += 1
 
-          print(f"Added '{eval_line_str}' line and '{run_utc_str}' onto {stamped_count} PNG graphic(s).")
+          print(f"Placed '{eval_line_str}' at bottom and '{run_utc_str}' onto {stamped_count} PNG graphic(s).")
 
       - name: Build GitHub Pages HTML dashboard
         shell: python
