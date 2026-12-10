@@ -361,7 +361,7 @@ jobs:
                       overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
                       draw = ImageDraw.Draw(overlay)
 
-                      # Noticeably larger, just ~1.5pt (~2px) below typical title size
+                      # Slightly below the title so descenders never overlap
                       approx_title_px = max(26, min(46, int(round(img.width * 0.025))))
                       line_px = max(24, approx_title_px - 2)
                       if font_path:
@@ -374,10 +374,10 @@ jobs:
                           )
                       l_bbox = draw.textbbox((0, 0), eval_line_str, font=line_font)
                       ltw, lth = l_bbox[2] - l_bbox[0], l_bbox[3] - l_bbox[1]
-                      l_y0 = max(32, int(img.height * 0.038))
+                      l_y0 = max(44, int(img.height * 0.052))
                       l_x0 = max(8, int((img.width - ltw) / 2))
                       draw.rectangle(
-                          [0, l_y0 - 2, img.width, l_y0 + lth + 4],
+                          [0, l_y0 - 4, img.width, l_y0 + lth + 6],
                           fill=(255, 255, 255, 255),
                       )
                       draw.text(
@@ -429,7 +429,7 @@ jobs:
                   ax.axis("off")
                   fig.text(
                       0.5,
-                      0.955,
+                      0.938,
                       eval_line_str,
                       ha="center",
                       va="center",
