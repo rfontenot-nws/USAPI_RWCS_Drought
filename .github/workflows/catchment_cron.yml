@@ -387,7 +387,7 @@ jobs:
                       )
                       draw.text((x0 + pad_x, y0 + pad_y), run_utc_str, fill=(255, 255, 255, 255), font=font)
 
-                      # Bottom line just above the run stamp: "For Internal NWS Evaluation Only"
+                      # Slightly higher above the run stamp so it stays clear of lower fields
                       approx_title_px = max(26, min(46, int(round(img.width * 0.025))))
                       line_px = max(24, approx_title_px - 2)
                       if font_path:
@@ -401,7 +401,7 @@ jobs:
                       l_bbox = draw.textbbox((0, 0), eval_line_str, font=line_font)
                       ltw, lth = l_bbox[2] - l_bbox[0], l_bbox[3] - l_bbox[1]
                       bottom_strip_h = lth + max(10, int(line_px * 0.45))
-                      l_y0 = max(0, y0 - bottom_strip_h - 4)
+                      l_y0 = max(0, y0 - bottom_strip_h - 18)
                       l_x0 = max(8, int((img.width - ltw) / 2))
                       draw.rectangle(
                           [0, l_y0, img.width, min(img.height, l_y0 + bottom_strip_h)],
@@ -430,7 +430,7 @@ jobs:
                   ax.axis("off")
                   fig.text(
                       0.5,
-                      0.065,
+                      0.082,
                       eval_line_str,
                       ha="center",
                       va="bottom",
@@ -454,7 +454,7 @@ jobs:
                   plt.close(fig)
                   stamped_count += 1
 
-          print(f"Placed '{eval_line_str}' at bottom and '{run_utc_str}' onto {stamped_count} PNG graphic(s).")
+          print(f"Placed '{eval_line_str}' higher at bottom and '{run_utc_str}' onto {stamped_count} PNG graphic(s).")
 
       - name: Build GitHub Pages HTML dashboard
         shell: python
