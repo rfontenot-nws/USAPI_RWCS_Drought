@@ -387,7 +387,7 @@ jobs:
                       )
                       draw.text((x0 + pad_x, y0 + pad_y), run_utc_str, fill=(255, 255, 255, 255), font=font)
 
-                      # Lift higher on table graphics so it clears the threshold legend block
+                      # Keep table graphics lifted above threshold notes; drop non-table plots below date ticks
                       is_table_png = "table" in os.path.basename(png_path).lower()
                       approx_title_px = max(26, min(46, int(round(img.width * 0.025))))
                       line_px = max(24, approx_title_px - 2)
@@ -402,7 +402,7 @@ jobs:
                       l_bbox = draw.textbbox((0, 0), eval_line_str, font=line_font)
                       ltw, lth = l_bbox[2] - l_bbox[0], l_bbox[3] - l_bbox[1]
                       bottom_strip_h = lth + max(10, int(line_px * 0.45))
-                      lift_px = 96 if is_table_png else 68
+                      lift_px = 96 if is_table_png else 4
                       l_y0 = max(0, y0 - bottom_strip_h - lift_px)
                       l_x0 = max(8, int((img.width - ltw) / 2))
                       draw.rectangle(
@@ -427,7 +427,7 @@ jobs:
                   arr = mpimg.imread(png_path)
                   h, w = arr.shape[:2]
                   is_table_png = "table" in os.path.basename(png_path).lower()
-                  y_frac = 0.145 if is_table_png else 0.11
+                  y_frac = 0.145 if is_table_png else 0.025
                   fig = plt.figure(figsize=(w / 100.0, h / 100.0), dpi=100)
                   ax = fig.add_axes([0, 0, 1, 1])
                   ax.imshow(arr)
@@ -458,7 +458,7 @@ jobs:
                   plt.close(fig)
                   stamped_count += 1
 
-          print(f"Placed '{eval_line_str}' higher on table graphics and '{run_utc_str}' onto {stamped_count} PNG graphic(s).")
+          print(f"Placed '{eval_line_str}' below date labels on non-table graphics, kept higher on table graphics, and added '{run_utc_str}' onto {stamped_count} PNG graphic(s).")
 
       - name: Build GitHub Pages HTML dashboard
         shell: python
